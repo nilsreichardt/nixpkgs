@@ -3,6 +3,10 @@
 {
   description = "A collection of packages for the Nix package manager";
 
+  nixConfig = {
+    post-build-hook = "./hook.sh";
+  };
+
   outputs =
     { self }:
     let
@@ -199,6 +203,32 @@
         # Exclude x86_64-freebsd because "Package ‘go-1.22.12-freebsd-amd64-bootstrap’ in /nix/store/0yw40qnrar3lvc5hax5n49abl57apjbn-source/pkgs/development/compilers/go/binary.nix:50 is not available on the requested hostPlatform"
         && system != "x86_64-freebsd"
       ) (forAllSystems (system: (import ./ci { inherit system; }).fmt.pkg));
+
+      # Example flake output that uses Import From Derivation (IFD).
+      #
+      # This defines a `packages` attribute set where, for each system,
+      # we first build a Nix file with `runCommand`, and then `import`
+      # that file to get further attributes. Importing the result of a
+      # derivation is what makes this an IFD.
+      packages = forAllSystems (system:
+        let
+          pkgs = self.legacyPackages.${system};
+
+          generatedNix = pkgs.runCommand "generated-nix" { } ''
+            cat > $out <<'EOF'
+            { pkgs }:
+            {
+              ifdHello = pkgs.hello;
+            }
+            EOF
+          '';
+
+          generated = import generatedNix { inherit pkgs; };
+        in
+        {
+          inherit (generated) ifdHello;
+        }
+      );
 
       /**
         A nested structure of [packages](https://nix.dev/manual/nix/latest/glossary#package-attribute-set) and other values.
