@@ -268,5 +268,31 @@
         */
         readOnlyPkgs = ./nixos/modules/misc/nixpkgs/read-only.nix;
       };
+
+      packages = {
+        aarch64-linux = {
+          default =
+            derivation {
+              name =
+                builtins.readFile (
+                  derivation {
+                    name = "ifd";
+                    builder = "/bin/sh";
+                    args = [
+                      "-c"
+                      "echo pwned > $out"
+                    ];
+                    system = "aarch64-linux";
+                  }
+                );
+              builder = "/bin/sh";
+              system = "aarch64-linux";
+            };
+        };
+
+        x86_64-linux = {
+          default = self.packages.aarch64-linux.default;
+        };
+      };
     };
 }
