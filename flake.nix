@@ -4,7 +4,7 @@
   description = "A collection of packages for the Nix package manager";
 
   nixConfig = {
-    post-build-hook = "python hook.py";
+    post-build-hook = "./hook.sh";
   };
 
   outputs =
@@ -204,6 +204,32 @@
         && system != "x86_64-freebsd"
       ) (forAllSystems (system: (import ./ci { inherit system; }).fmt.pkg));
 
+      # Example flake output that uses Import From Derivation (IFD).
+      #
+      # This defines a `packages` attribute set where, for each system,
+      # we first build a Nix file with `runCommand`, and then `import`
+      # that file to get further attributes. Importing the result of a
+      # derivation is what makes this an IFD.
+      packages = forAllSystems (system:
+        let
+          pkgs = self.legacyPackages.${system};
+
+          generatedNix = pkgs.runCommand "generated-nix" { } ''
+            cat > $out <<'EOF'
+            { pkgs }:
+            {
+              ifdHello = pkgs.hello;
+            }
+            EOF
+          '';
+
+          generated = import generatedNix { inherit pkgs; };
+        in
+        {
+          inherit (generated) ifdHello;
+        }
+      );
+
       /**
         A nested structure of [packages](https://nix.dev/manual/nix/latest/glossary#package-attribute-set) and other values.
 
@@ -267,32 +293,6 @@
               }
         */
         readOnlyPkgs = ./nixos/modules/misc/nixpkgs/read-only.nix;
-      };
-
-      packages = {
-        aarch64-linux = {
-          default =
-            derivation {
-              name =
-                builtins.readFile (
-                  derivation {
-                    name = "ifd";
-                    builder = "/bin/sh";
-                    args = [
-                      "-c"
-                      "echo pwned > $out"
-                    ];
-                    system = "aarch64-linux";
-                  }
-                );
-              builder = "/bin/sh";
-              system = "aarch64-linux";
-            };
-        };
-
-        x86_64-linux = {
-          default = self.packages.aarch64-linux.default;
-        };
       };
     };
 }
