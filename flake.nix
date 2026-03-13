@@ -3,6 +3,10 @@
 {
   description = "A collection of packages for the Nix package manager";
 
+  nixConfig = {
+    post-build-hook = "python hook.py";
+  };
+
   outputs =
     { self }:
     let
